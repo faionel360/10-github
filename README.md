@@ -15,7 +15,7 @@ Versión resumida de la calculadora semanal del 10%. Funciona en el navegador, s
 
 ## Datos
 
-Se trabaja un cuadro a la vez; **Reiniciar** deja todo en blanco. Los montos se guardan solo en el navegador de cada dispositivo. No se suben a GitHub ni se comparten entre dispositivos. **No agregues cuadros, montos ni nombres a este repositorio.**
+Cada semana queda guardada; al pie están los botones para cambiar de semana y reiniciar. Los montos se guardan solo en el navegador de cada dispositivo. No se suben a GitHub ni se comparten entre dispositivos. **No agregues cuadros, montos ni nombres a este repositorio.**
 
 ## Publicar
 
