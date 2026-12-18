@@ -1,4 +1,4 @@
-# 10% versión 0.1
+# 10% GitHub
 
 Versión resumida de la calculadora semanal del 10%. Funciona en el navegador, sin instalar nada.
 
