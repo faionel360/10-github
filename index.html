@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>10% GitHub</title>
+<meta name="claude:search" content="Versión resumida de la calculadora semanal del 10%. En una sola página se anota la bitácora AM y PM de miércoles a martes, se carga el PDF del cuadro y, con el botón Comprobación de cuadro, aparecen el descuadre, la mitad por turno, el día ajustado, la venta total y el cuadro 10% final. Guarda los datos solo en el navegador. Banda azul oscuro con tablas blancas.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="estilo.css"></head><body>
+<header class="band"><div class="in"><h1>10% GitHub</h1><p id="semana"></p>
+<div class="row"><button id="ant">← Anterior</button><button id="sig">Siguiente →</button><button id="hoy">Semana actual</button><button id="rei">Reiniciar</button></div>
+<div id="caja" class="caja" role="group" hidden><p></p><div class="row"></div></div></div></header>
+<main class="band"><div class="in">
+<p id="mem" class="err" role="alert"></p>
+<section><h2>1. Bitácora</h2><p class="soft">El 10% de cada turno. Si un día no hubo, escribe 0.</p>
+<table class="entry"><thead><tr><th>Día</th><th>10% AM</th><th>10% PM</th></tr></thead><tbody id="b1"></tbody><tfoot><tr><td>Total</td><td id="s-am"></td><td id="s-pm"></td></tr></tfoot></table><p class="err" id="e1" role="alert"></p></section>
+<section><h2>2. Cuadro</h2>
+<label class="drop"><b id="dt">Cargar cuadro</b><span id="ds"></span><input type="file" id="file" accept="application/pdf,.pdf"></label>
+<p class="err" id="e2" role="alert"></p><div id="av"></div>
+<details id="fix"><summary>Escribir o corregir los montos del cuadro</summary><p class="soft">Cafetería es el «Sub-total Cafeteria». Especies es el primer «Sub-total».</p>
+<table class="entry"><thead><tr><th>Día</th><th>Cafetería</th><th>Especies</th></tr></thead><tbody id="b2"></tbody><tfoot><tr><td>Suma</td><td id="s-caf"></td><td id="s-esp"></td></tr></tfoot></table><p class="err" id="e3" role="alert"></p></details>
+<button id="com">Comprobación de cuadro</button><p id="est" role="status"></p></section>
+<section id="tres"><h2>3. Descuadre</h2><div id="res"></div></section>
+<p class="soft">Los montos se guardan solo en este navegador. No se envían a ningún sitio.</p>
+</div></main>
+<script src="calculo.js"></script><script src="app.js"></script></body></html>
