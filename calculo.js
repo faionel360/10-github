@@ -1,9 +1,10 @@
 // Cálculo del 10% semanal. Todo se maneja en céntimos enteros, sin decimales ni redondeos.
 'use strict';
 const K=['am','pm','caf','esp'];
-// Semanas que no van de miércoles a martes: inicio (miércoles) -> cantidad de días. Solo por feriados.
-const CORTA={'2026-12-23':6};
-const dias=w=>CORTA[w]||7;
+// Semanas que no van de miércoles a martes, solo por feriados. Clave: el miércoles de la semana.
+// n: cantidad de días; a: días antes del miércoles en que empieza (-1 = martes).
+const SEM={'2026-12-23':{n:6},'2026-12-30':{a:-1,n:8}};
+const dias=w=>SEM[w]?.n||7,ini=w=>SEM[w]?.a||0,largo=w=>Math.max(7,dias(w)),desde=w=>iso(Date.parse(w+'T00:00:00Z')+ini(w)*864e5);
 function parse(t){ // texto -> céntimos enteros, null si vacío, error si es dudoso
   let s=String(t).replace(/[\s₡\u00a0]/g,'');if(!s)return{v:null};
   if(s[0]==='-')return{e:'Escribe el monto sin signo menos; la página pone el signo.'};
@@ -42,7 +43,7 @@ function porTexto(items){
   for(const c of C){c.s=c.s.replace(/\s+/g,' ').trim();c.m=(c.x0+c.x1)/2}
   const ME={jan:1,ene:1,feb:2,mar:3,apr:4,abr:4,may:5,jun:6,jul:7,aug:8,ago:8,sep:9,set:9,oct:10,nov:11,dec:12,dic:12};
   const F=C.map(c=>{const m=c.s.match(/^(\d{1,2})[-\/ ]([A-Za-z]{3,10})\.?[-\/ ](\d{2}|\d{4})$/),k=m&&ME[m[2].slice(0,3).toLowerCase()];return k?{c,f:(m[3].length===2?'20':'')+m[3]+'-'+String(k).padStart(2,'0')+'-'+m[1].padStart(2,'0')}:null}).filter(Boolean).sort((a,b)=>a.c.m-b.c.m);
-  const N=F.length;if(N<6||N>7||F.some(x=>Math.abs(x.c.y-F[0].c.y)>x.c.h))return null;
+  const N=F.length;if(N<6||N>8||F.some(x=>Math.abs(x.c.y-F[0].c.y)>x.c.h))return null;
   const tt=C.find(c=>/^total$/i.test(c.s)&&c.m>F[N-1].c.m);if(!tt)return null;
   const cols=[...F.map(x=>x.c.m),tt.m],izq=cols[0]-(cols[1]-cols[0])/2,top=F[0].c.y;
   const rows=C.filter(c=>c.x0<izq&&c.y<top-c.h&&/[a-z]/i.test(c.s)).sort((a,b)=>b.y-a.y).map(c=>({n:c.s,y:c.y,h:c.h,v:Array(N+1).fill(null)}));
@@ -58,11 +59,12 @@ function porTexto(items){
 }
 function leer(a,b,txt){ // dos lecturas independientes -> montos por fecha, dudas y avisos
   const bad=m=>({error:m});
-  const F=x=>Array.isArray(x?.fechas)&&(x.fechas.length===7||x.fechas.length===6)?x.fechas.map(String):null,fa=F(a),fb=F(b);
+  const F=x=>Array.isArray(x?.fechas)&&x.fechas.length>=6&&x.fechas.length<=8?x.fechas.map(String):null,fa=F(a),fb=F(b);
   if(!fa||!fb)return bad('No se encontraron los siete días en el cuadro. Prueba con una foto más clara o con el PDF.');
   if(fa.join()!==fb.join())return bad('Las fechas del cuadro no se leyeron igual las dos veces. Prueba con una foto más clara o con el PDF.');
   const t=Date.parse(fa[0]+'T00:00:00Z');
-  if(!/^\d{4}-\d\d-\d\d$/.test(fa[0])||isNaN(t)||new Date(t).getUTCDay()!==3||(fa.length!==7&&fa.length!==dias(fa[0]))||fa.some((f,i)=>f!==iso(t+i*864e5)))return bad('El cuadro no va de miércoles a martes, según las fechas leídas: '+fa.join(', ').slice(0,90)+'.');
+  const wd=isNaN(t)?-1:new Date(t).getUTCDay(),key=isNaN(t)?'':iso(t+((10-wd)%7)*864e5),off=isNaN(t)?-1:(t-Date.parse(desde(key)+'T00:00:00Z'))/864e5,n=fa.length;
+  if(!/^\d{4}-\d\d-\d\d$/.test(fa[0])||isNaN(t)||off<0||off+n>largo(key)||!(wd===3&&n===7||off===0&&n===dias(key))||fa.some((f,i)=>f!==iso(t+i*864e5)))return bad('El cuadro no va de miércoles a martes, según las fechas leídas: '+fa.join(', ').slice(0,90)+'.');
   const lim=txt?txt.replace(/[\s.,]/g,''):'';
   const num=x=>{if(x==null||x==='')return null;const r=parse(x);return r.e?null:r.v};
   const one=(x,y)=>{const u=num(x),v=num(y);return u==null||u!==v||(lim&&u!==0&&!lim.includes(String(x).replace(/\D/g,'')))?null:u};
@@ -77,6 +79,6 @@ function leer(a,b,txt){ // dos lecturas independientes -> montos por fecha, duda
     const g=[esp,caf,ban,mon,...com].map(r=>r.v[i]);if(!g.includes(null)&&gen.v[i]!=null){hechas++;if(!near(add(g),gen.v[i]))avisos.push([i,'las secciones no suman el subtotal general'])}
   });
   for(const[r,n]of[[esp,'Especies'],[caf,'Cafetería']])if(full(r)&&r.t!=null){hechas++;if(!near(add(r.v),r.t))avisos.push([-1,n+': los días de la semana no suman el total impreso'])}
-  return{w:fa[0],esp,caf,filas,aparte:one(a.aparte,b.aparte),avisos,hechas,dudas:[...esp.v,...caf.v].filter(x=>x==null).length}
+  return{w:key,off,esp,caf,filas,aparte:one(a.aparte,b.aparte),avisos,hechas,dudas:[...esp.v,...caf.v].filter(x=>x==null).length}
 }
-if(typeof module!=='undefined')module.exports={parse,fmt,calc,porTexto,leer,dias};
+if(typeof module!=='undefined')module.exports={parse,fmt,calc,porTexto,leer,dias,ini,largo,desde};
