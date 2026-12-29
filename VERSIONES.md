@@ -7,3 +7,4 @@
 - 2026-12-18: fecha de la semana en el encabezado; botones de semana y Reiniciar al pie.
 - 2026-12-18: título de la página «10% versión 0.1».
 - 2026-12-18: «Tiquetes, aparte» ahora dice «Ventas del carrito», y «Venta con tiquetes» dice «Venta con carrito».
+- 2026-12-29: por el feriado, la semana del 23 de diciembre va de miércoles a lunes (23 al 28). Las demás siguen de miércoles a martes.

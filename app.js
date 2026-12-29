@@ -3,9 +3,10 @@
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const DN=['Mié','Jue','Vie','Sáb','Dom','Lun','Mar'],DF=['miércoles','jueves','viernes','sábado','domingo','lunes','martes'],MO=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const DAY=864e5,utc=w=>Date.parse(w+'T00:00:00Z'),dd=(w,i)=>new Date(utc(w)+i*DAY),lab=(w,i)=>DN[i]+' '+dd(w,i).getUTCDate();
-const nom=w=>{const a=dd(w,0),b=dd(w,6);return`${a.getUTCDate()} ${MO[a.getUTCMonth()]} al ${b.getUTCDate()} ${MO[b.getUTCMonth()]} ${b.getUTCFullYear()}`};
+const nom=w=>{const a=dd(w,0),b=dd(w,dias(w)-1);return`${a.getUTCDate()} ${MO[a.getUTCMonth()]} al ${b.getUTCDate()} ${MO[b.getUTCMonth()]} ${b.getUTCFullYear()}`};
 const hoy=()=>{const d=new Date(),t=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());return iso(t-((new Date(t).getUTCDay()+4)%7)*DAY)};
 const PRE='10gh:',nuevo=()=>({am:Array(7).fill(null),pm:Array(7).fill(null),caf:Array(7).fill(null),esp:Array(7).fill(null),tcaf:null,tesp:null,aparte:null,filas:[],avisos:[],archivo:'',firma:''});
+const cut=(x,n)=>Object.fromEntries(K.map(k=>[k,x[k].slice(0,n)])),pad=(v,o)=>[...v,...o.slice(v.length)]; // semana corta: el día que sobra no se toca ni se cuenta
 const mem={};let fallo=false; // si el navegador no deja guardar, se sigue en memoria y se avisa
 function abrir(w){let x=mem[w];if(!x)try{x=JSON.parse(localStorage.getItem(PRE+w))}catch(e){}
   const b=nuevo(),n=v=>Number.isSafeInteger(v)&&v>=0?v:null;if(x&&typeof x==='object'){for(const k of K)if(Array.isArray(x[k]))b[k]=b[k].map((_,i)=>n(x[k][i]));for(const k of['tcaf','tesp','aparte'])b[k]=n(x[k]);
@@ -15,7 +16,7 @@ const firma=x=>JSON.stringify(K.map(k=>x[k])); // el resultado vale solo para lo
 const hay=a=>a.some(x=>x!=null);
 let w=hoy(),D=abrir(w),mal={},leyendo=false,aviso='';
 {const p=iso(utc(w)-7*DAY);let u=null;try{u=localStorage.getItem(PRE+'ultima')}catch(e){} // vuelve a la última semana vista si es reciente
-  if(u===p||u!==w&&!hay([...D.am,...D.pm])&&calc(abrir(p)).miss){w=p;D=abrir(p)}}
+  if(u===p||u!==w&&!hay([...D.am,...D.pm])&&calc(cut(abrir(p),dias(p))).miss){w=p;D=abrir(p)}}
 
 try{const x=JSON.parse(localStorage.getItem('10gh:actual')); // rescata lo anotado en la versión sin semanas
   if(x){const u=/^\d{4}-\d\d-\d\d$/.test(x.sem)?x.sem:w,y=abrir(u);if(K.some(k=>Array.isArray(x[k])&&hay(x[k]))&&!hay([...y.am,...y.pm])){localStorage.setItem(PRE+u,JSON.stringify(x));w=u;D=abrir(u)}localStorage.removeItem('10gh:actual')}}catch(e){}
@@ -25,35 +26,35 @@ $('b1').innerHTML=filas('am','pm');$('b2').innerHTML=filas('caf','esp');
 const NAME={am:'10% AM',pm:'10% PM',caf:'Cafetería',esp:'Especies'},ins=[...document.querySelectorAll('td input')];
 ins.forEach(e=>{const[k,i]=e.id.split('-');
   e.onchange=()=>{const r=parse(e.value);caja();if(r.e){mal[e.id]={t:e.value,m:r.e}}else{delete mal[e.id];D[k][i]=r.v;e.value=r.v==null?'':fmt(r.v);guardar(w,D)}pintar()};
-  e.onkeydown=v=>{if(v.key==='Enter'){v.preventDefault();const t=$(k+'-'+(+i+1));t?t.focus():e.blur()}};e.onfocus=()=>e.select()});
+  e.onkeydown=v=>{if(v.key==='Enter'){v.preventDefault();const t=+i+1<dias(w)&&$(k+'-'+(+i+1));t?t.focus():e.blur()}};e.onfocus=()=>e.select()});
 
 const T=(h,b,f)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${b.map(r=>`<tr>${r.map(c=>c.h?`<td class="hit">${c.h}</td>`:`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr>${f.map(c=>`<td>${c}</td>`).join('')}</tr></tfoot></table>`;
 function final(){
-  const z=(a,b)=>a.map((x,i)=>x-b[i]),n=z(D.caf,D.am),p=z(D.esp,D.pm),q=n.map((x,i)=>x+p[i]);
-  const tr=(l,a,c,s)=>`<tr class="${c}"><td>${esc(l)}</td>${[...a,a.includes(null)?null:add(a)].map(x=>`<td${s&&x<0?' class="neg"':''}>${fmt(x,s)}</td>`).join('')}</tr>`;
-  return`<div class="scroll"><table class="an"><thead><tr><th>Concepto</th>${DN.map((_,i)=>`<th>${lab(w,i)}</th>`).join('')}<th>Semana</th></tr></thead><tbody>`+D.filas.map(f=>tr(f.n,f.v,'g')).join('')
-  +tr('Especies',D.esp,'s')+tr('10% PM',D.pm,'')+tr('Especies − PM',p,'m',1)+tr('Cafetería',D.caf,'s')+tr('10% AM',D.am,'')+tr('Cafetería − AM',n,'m',1)+tr('Descuadre del día',q,'m s',1)+'</tbody></table></div>'}
+  const N=dias(w),C=cut(D,N),z=(a,b)=>a.map((x,i)=>x-b[i]),n=z(C.caf,C.am),p=z(C.esp,C.pm),q=n.map((x,i)=>x+p[i]);
+  const tr=(l,a,c,s)=>`<tr class="${c}"><td>${esc(l)}</td>${[...a.slice(0,N),a.slice(0,N).includes(null)?null:add(a.slice(0,N))].map(x=>`<td${s&&x<0?' class="neg"':''}>${fmt(x,s)}</td>`).join('')}</tr>`;
+  return`<div class="scroll"><table class="an"><thead><tr><th>Concepto</th>${DN.slice(0,N).map((_,i)=>`<th>${lab(w,i)}</th>`).join('')}<th>Semana</th></tr></thead><tbody>`+D.filas.map(f=>tr(f.n,f.v,'g')).join('')
+  +tr('Especies',C.esp,'s')+tr('10% PM',C.pm,'')+tr('Especies − PM',p,'m',1)+tr('Cafetería',C.caf,'s')+tr('10% AM',C.am,'')+tr('Cafetería − AM',n,'m',1)+tr('Descuadre del día',q,'m s',1)+'</tbody></table></div>'}
 function resultado(){
-  const d=Object.fromEntries(K.map(k=>[k,D[k].map((x,i)=>mal[k+'-'+i]?null:x)])),r=calc(d),f=[];
-  if(r.miss){for(const k of['am','pm']){const a=d[k].map((x,i)=>x==null?lab(w,i):'').filter(Boolean);if(a.length)f.push(`la bitácora ${k.toUpperCase()} (${a.length===7?'toda la semana':a.join(', ')})`)}
-    const c=[...d.caf,...d.esp].filter(x=>x==null).length;if(c)f.push(c===14?'el cuadro':c===1?'1 monto del cuadro':c+' montos del cuadro');return{falta:`Falta ${f.join(' y ')}.`}}
+  const N=dias(w),d=Object.fromEntries(K.map(k=>[k,D[k].slice(0,N).map((x,i)=>mal[k+'-'+i]?null:x)])),r=calc(d),f=[];
+  if(r.miss){for(const k of['am','pm']){const a=d[k].map((x,i)=>x==null?lab(w,i):'').filter(Boolean);if(a.length)f.push(`la bitácora ${k.toUpperCase()} (${a.length===N?'toda la semana':a.join(', ')})`)}
+    const c=[...d.caf,...d.esp].filter(x=>x==null).length;if(c)f.push(c===2*N?'el cuadro':c===1?'1 monto del cuadro':c+' montos del cuadro');return{falta:`Falta ${f.join(' y ')}.`}}
   if(D.avisos.length)return{falta:'Primero revisa los avisos del cuadro.'};
   if(D.firma!==firma(D))return{listo:D.firma?'Los montos cambiaron. Toca «Comprobación de cuadro» otra vez.':'Todo listo. Toca «Comprobación de cuadro».'};
   if(!(r.ok1&&r.ok2&&r.ok3))return{falta:'Las comprobaciones no cuadran. No uses estos montos.'};
-  const fin=(a,o,p)=>DN.map((_,i)=>i===p.i?{h:`<b>${fmt(a[i])}</b><small>antes ${fmt(o[i])}</small>`}:fmt(a[i])),A=fin(r.fa,D.am,r.pa),P=fin(r.fp,D.pm,r.pp),ojo=[],bien=['El descuadre da igual por otro camino: venta total − AM − PM.','Las dos mitades suman el descuadre completo.','AM y PM ajustados suman la venta total, al céntimo.'];
-  for(const[k,t,n]of[['caf','tcaf','Cafetería'],['esp','tesp','Especies']]){if(D[t]==null)continue;const x=add(D[k])-D[t];if(Math.abs(x)>3)ojo.push(`${n}: la suma difiere ${fmt(x,1)} del total impreso en el cuadro.`);else bien.push(x?`${n}: la suma difiere ${fmt(Math.abs(x))} del total impreso, por el redondeo del cuadro.`:`${n}: la suma es igual al total impreso.`)}
+  const fin=(a,o,p)=>DN.slice(0,N).map((_,i)=>i===p.i?{h:`<b>${fmt(a[i])}</b><small>antes ${fmt(o[i])}</small>`}:fmt(a[i])),A=fin(r.fa,D.am,r.pa),P=fin(r.fp,D.pm,r.pp),ojo=[],bien=['El descuadre da igual por otro camino: venta total − AM − PM.','Las dos mitades suman el descuadre completo.','AM y PM ajustados suman la venta total, al céntimo.'];
+  for(const[k,t,n]of[['caf','tcaf','Cafetería'],['esp','tesp','Especies']]){if(D[t]==null)continue;const x=add(d[k])-D[t];if(Math.abs(x)>3)ojo.push(`${n}: la suma difiere ${fmt(x,1)} del total impreso en el cuadro.`);else bien.push(x?`${n}: la suma difiere ${fmt(Math.abs(x))} del total impreso, por el redondeo del cuadro.`:`${n}: la suma es igual al total impreso.`)}
   r.n.forEach((x,i)=>{if(x>0)ojo.push(`${lab(w,i)}: Cafetería − AM dio positivo y normalmente es negativo.`)});r.p.forEach((x,i)=>{if(x<0)ojo.push(`${lab(w,i)}: Especies − PM dio negativo y normalmente es positivo.`)});
   for(const[p,t]of[[r.pa,'AM'],[r.pp,'PM']])if(p.tie)ojo.push(`${t} tiene dos días empatados; se ajustó el primero.`);if([...r.fa,...r.fp].some(x=>x<0))ojo.push('Un día quedó por debajo de cero después del ajuste.');
   const dato=(a,b)=>`<div><span>${a}</span><strong>${b}</strong></div>`;
   return{html:`<div class="res"><div class="big"><span>Descuadre de la semana</span><strong>${fmt(r.D,1)}</strong></div>`+dato('Días positivos',fmt(r.pos,1))+dato('Días negativos',fmt(-r.neg))+dato('Mitad AM',fmt(r.ha,1))+dato('Mitad PM',fmt(r.hp,1))+dato('Venta total',fmt(r.venta))+(D.aparte?dato('Ventas del carrito',fmt(D.aparte))+dato('Venta con carrito',fmt(r.venta+D.aparte)):'')+'</div>'
   +(ojo.length?`<p class="err">Hay ${ojo.length} ${ojo.length===1?'punto':'puntos'} por revisar, abajo en Comprobaciones.</p>`:'')
   +'<h3>AM y PM ajustados</h3><p>'+(r.D?`La mitad ${r.D<0?'se resta al día más alto':'se suma al día más bajo'} de cada turno: AM el ${DF[r.pa.i]}, PM el ${DF[r.pp.i]}.`:'No hay descuadre, así que no se ajusta ningún día.')+'</p>'
-  +T(['Día','AM final','PM final'],DN.map((_,i)=>[lab(w,i),A[i],P[i]]),['Total',fmt(add(r.fa)),fmt(add(r.fp))])+'<h3>Cuadro 10% final</h3>'+final()+'<h3>Comprobaciones</h3><ul class="chk">'+ojo.map(x=>`<li><b class="neg">Revisar</b><span>${x}</span></li>`).join('')+bien.map(x=>`<li><b>Correcto</b><span>${x}</span></li>`).join('')+'</ul>'}}
+  +T(['Día','AM final','PM final'],DN.slice(0,N).map((_,i)=>[lab(w,i),A[i],P[i]]),['Total',fmt(add(r.fa)),fmt(add(r.fp))])+'<h3>Cuadro 10% final</h3>'+final()+'<h3>Comprobaciones</h3><ul class="chk">'+ojo.map(x=>`<li><b class="neg">Revisar</b><span>${x}</span></li>`).join('')+bien.map(x=>`<li><b>Correcto</b><span>${x}</span></li>`).join('')+'</ul>'}}
 function pintar(){
   try{localStorage.setItem(PRE+'ultima',w)}catch(e){}
   $('est').classList.remove('err');$('semana').textContent=$('pie').textContent=nom(w);$('mem').textContent=fallo?'Este navegador no deja guardar. Los montos se pierden al cerrar la página.':'';
   const E={b:'',c:''};ins.forEach(e=>{const[k,i]=e.id.split('-'),m=mal[e.id];e.setAttribute('aria-invalid',!!m);e.setAttribute('aria-label',NAME[k]+', '+lab(w,+i));if(m)E[k==='am'||k==='pm'?'b':'c']=m.m;if(document.activeElement!==e)e.value=m?m.t:D[k][i]==null?'':fmt(D[k][i])});
-  $('e1').textContent=E.b;$('e3').textContent=E.c;for(const k of['am','caf'])DN.forEach((_,i)=>$(`l-${k}-${i}`).textContent=lab(w,i));for(const k of K)$('s-'+k).textContent=fmt(add(D[k].map(x=>x||0)));
+  $('e1').textContent=E.b;$('e3').textContent=E.c;for(const k of['am','caf'])DN.forEach((_,i)=>$(`l-${k}-${i}`).textContent=lab(w,i));for(const k of K)$('s-'+k).textContent=fmt(add(D[k].slice(0,dias(w)).map(x=>x||0)));ins.forEach(e=>{e.closest('tr').style.display=+e.id.split('-')[1]>=dias(w)?'none':''});
   $('dt').textContent=leyendo?'Leyendo el cuadro…':D.archivo?'Cambiar cuadro':'Cargar cuadro';$('ds').textContent=D.archivo?'Cargado: '+D.archivo:'El PDF original de la semana.';$('file').disabled=leyendo;$('e2').textContent=aviso;
   $('av').innerHTML=D.avisos.length?`<p class="err">Compara estos montos con el cuadro y corrige el que esté mal:</p><ul>${D.avisos.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button id="oka">Ya los revisé</button>`:'';if($('oka'))$('oka').onclick=()=>{D.avisos=[];guardar(w,D);pintar()};
   $('rei').disabled=leyendo||!K.some(k=>hay(D[k]))&&!Object.keys(mal).length;const q=resultado();$('res').innerHTML=q.html||'<p>Aquí sale el resultado después de la comprobación.</p>';$('est').textContent=q.html?'':q.falta||q.listo;$('com').disabled=leyendo}
@@ -75,10 +76,10 @@ async function cargar(f){
   }catch(e){aviso='No se pudo abrir ese archivo. Usa el PDF original del cuadro.'}
   leyendo=false;$('file').value='';if(!r){$('fix').open=true;pintar();return}
   const av=r.avisos.map(([i,m])=>(i<0?'':lab(r.w,i)+': ')+m);if(r.caf.t==null||r.esp.t==null||r.hechas<16)av.push('No se pudieron comprobar todas las sumas del cuadro; compara cada monto.');
-  const de=w,B=D,X=r.w===w?D:abrir(r.w);Object.assign(X,{caf:r.caf.v,esp:r.esp.v,tcaf:r.caf.t,tesp:r.esp.t,aparte:r.aparte,filas:r.filas.map(q=>({n:q.n,v:q.v})),avisos:av,firma:'',archivo:f.name.slice(0,120)});guardar(r.w,X);
+  const de=w,B=D,X=r.w===w?D:abrir(r.w);Object.assign(X,{caf:pad(r.caf.v,X.caf),esp:pad(r.esp.v,X.esp),tcaf:r.caf.t,tesp:r.esp.t,aparte:r.aparte,filas:r.filas.map(q=>({n:q.n,v:pad(q.v,Array(7).fill(null))})),avisos:av,firma:'',archivo:f.name.slice(0,120)});guardar(r.w,X);
   for(const k in mal)if(/^(caf|esp)/.test(k)||r.w!==de)delete mal[k];w=r.w;D=X;if(r.dudas||av.length)$('fix').open=true;
   if(r.dudas)aviso='Algunos montos no se leyeron con seguridad y quedaron vacíos. Escríbelos abajo.';pintar();
-  if(de!==w){const mover=hay([...B.am,...B.pm])&&!hay([...D.am,...D.pm])&&calc(B).miss;
+  if(de!==w){const mover=hay([...B.am,...B.pm])&&!hay([...D.am,...D.pm])&&calc(cut(B,dias(de))).miss;
     if(mover)caja(`El cuadro es del ${nom(w)}, pero la bitácora está anotada en la semana del ${nom(de)}. ¿La paso a la semana del cuadro?`,[['Sí, pasarla',()=>{D.am=B.am;D.pm=B.pm;guardar(w,D);guardar(de,{...B,am:Array(7).fill(null),pm:Array(7).fill(null)});pintar()}],['No, dejarla']]);
     else caja(`El cuadro es del ${nom(w)}, así que la página cambió a esa semana.`,[['Entendido']])}}
 $('file').onchange=e=>cargar(e.target.files[0]);
